@@ -1,0 +1,44 @@
+name: Doomsday ticket watch
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 minutes (GitHub may delay it a little)
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Send a test alert now"
+        type: boolean
+        default: false
+
+concurrency:
+  group: doomsday-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Blockbuster BD
+        env:
+          TELEGRAM_USERNAME: ${{ secrets.TELEGRAM_USERNAME }}
+          TEST_ALERT: ${{ inputs.test }}
+        run: python check_doomsday.py
+
+      - name: Save "already alerted" mark
+        run: |
+          if [ -f found.txt ] && [ -n "$(git status --porcelain found.txt)" ]; then
+            git config user.name "doomsday-bot"
+            git config user.email "bot@users.noreply.github.com"
+            git add found.txt
+            git commit -m "Doomsday found - stop alerting"
+            git push
+          fi
